@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RDMA Cache Plan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+
+/* VOICE: calm, unhurried study plan; elegant and quiet
+   IDEA: a well-kept lab notebook: soft paper, fine rules, one ink colour for what's next
+   PICTURE: the progress card at the top (large light numeral + slim rounded bars), then soft step cards
+   COLOUR and TYPE: cool paper white, slate ink, one muted blue accent, sage for done; Manrope light/semibold
+   LAYOUT: centred 980px column, generous air, cards with soft shadows, stacks below 600px */
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f7f9,#121419);--card:light-dark(#ffffff,#1a1d24);--ink:light-dark(#252a34,#e6e8ec);
+--grey:light-dark(#7a808c,#9298a4);--line:light-dark(#e6e8ec,#2a2e37);--soft:light-dark(#eef0f4,#232731);
+--accent:light-dark(#4f6d94,#8fa9cc);--accent-soft:light-dark(#e8eef6,#25303f);--done:light-dark(#6f9a83,#88b39c);
+--shadow:light-dark(0 1px 2px rgba(30,35,50,.04),0 1px 2px rgba(0,0,0,.3)),light-dark(0 8px 24px rgba(30,35,50,.06),0 8px 24px rgba(0,0,0,.25))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 Manrope,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+.band{padding:clamp(28px,5vw,72px) max(5vw,16px);max-width:980px;margin:0 auto}
+h1,h2,.big{font-family:Manrope,system-ui,sans-serif;line-height:1.1;text-wrap:balance;margin:0;letter-spacing:-.01em}
+h1{font-size:clamp(30px,4.4vw,42px);font-weight:600}
+h2{font-size:21px;font-weight:600}
+a{color:var(--accent);text-decoration-color:color-mix(in srgb,var(--accent) 35%,transparent);text-underline-offset:3px}
+a:hover{text-decoration-color:var(--accent)}
+code{font-size:.86em;background:var(--soft);padding:2px 7px;border-radius:6px;overflow-wrap:anywhere;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.lead{color:var(--grey);max-width:64ch;margin:14px 0 0;font-size:16.5px}
+.lead b{color:var(--ink);font-weight:600}
+.board{display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr);gap:clamp(20px,4vw,44px);margin-top:32px;padding:clamp(20px,3vw,32px);background:var(--card);border-radius:18px;box-shadow:var(--shadow)}
+.big{font-size:clamp(60px,9vw,96px);font-weight:300;font-variant-numeric:tabular-nums;color:var(--accent)}
+.big small{font-size:.32em;font-weight:500;margin-left:2px}
+.next{margin-top:14px;font-weight:500;font-size:15px;padding:10px 12px;background:var(--accent-soft);border-radius:10px}
+.next b{color:var(--accent);font-weight:700}
+.rows{display:grid;gap:4px}
+.row{display:grid;grid-template-columns:1.8em minmax(0,1fr) 7em 3em;gap:12px;align-items:center;font-size:14px;background:none;border:0;color:inherit;font-family:inherit;text-align:left;padding:6px 8px;border-radius:10px;cursor:pointer;min-height:44px;transition:background .2s}
+.row:hover{background:var(--soft)}
+.row .n{font-weight:600;color:var(--grey)}
+.row .nm{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:5px}
+.row .bar{display:block;height:5px;background:var(--soft);border-radius:99px;position:relative;overflow:hidden}
+.row .bar i{position:absolute;inset:0 auto 0 0;background:var(--done);border-radius:99px}
+.row.cur .bar i{background:var(--accent)}
+.row.cur .n{color:var(--accent)}
+.row .dates{color:var(--grey);white-space:nowrap;font-size:13px}
+.row .pct{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--grey)}
+.tools{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px;align-items:center}
+button.t{font:500 14px Manrope,sans-serif;min-height:44px;padding:0 18px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;cursor:pointer;transition:background .2s,border-color .2s}
+button.t:hover{border-color:var(--accent)}
+button.t[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.note{font-size:13px;color:var(--grey)}
+.phase{margin-top:18px;background:var(--card);border-radius:18px;box-shadow:var(--shadow);padding:20px clamp(18px,3vw,30px)}
+.phase>summary{display:grid;grid-template-columns:2.2em minmax(0,1fr) auto;gap:14px;align-items:center;cursor:pointer;list-style:none}
+.phase>summary::-webkit-details-marker{display:none}
+.phase>summary .pn{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--soft);font-weight:600;font-size:15px;color:var(--grey)}
+.phase>summary .meta{color:var(--grey);font-size:13px;white-space:nowrap}
+.phase.cur>summary .pn{background:var(--accent-soft);color:var(--accent)}
+.phase[open]>summary{margin-bottom:4px}
+.goal{margin:14px 0 0 calc(2.2em + 14px);max-width:66ch;color:var(--grey)}
+.steps{margin:18px 0 4px calc(2.2em + 14px);display:grid;gap:12px}
+.step{border:1px solid var(--line);border-radius:14px;padding:16px 18px;transition:border-color .2s,background .2s}
+.step.done{background:color-mix(in srgb,var(--done) 6%,transparent);border-color:color-mix(in srgb,var(--done) 30%,var(--line))}
+.step.nextup{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.step h3{margin:0 0 10px;font-size:16px;font-weight:600}
+.step dl{margin:0;display:grid;grid-template-columns:4.8em minmax(0,1fr);gap:6px 14px;font-size:14.5px}
+.step dt{font-weight:500;color:var(--grey);font-size:13px;padding-top:2px}
+.step dd{margin:0}
+.step dd code{margin:0 4px 4px 0;display:inline-block}
+.chk{display:flex;gap:12px;align-items:flex-start;margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);cursor:pointer;font-weight:500;font-size:15px}
+.chk input{appearance:none;width:22px;height:22px;margin:1px 0 0;border:1.5px solid var(--grey);border-radius:7px;flex:none;cursor:pointer;display:grid;place-items:center;transition:background .2s,border-color .2s}
+.chk input:checked{background:var(--done);border-color:var(--done)}
+.chk input:checked::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.step.done .chk span{text-decoration:line-through;text-decoration-color:var(--grey);color:var(--grey)}
+.hide-done .step.done{display:none}
+.extra{margin-top:18px;background:var(--card);border-radius:18px;box-shadow:var(--shadow);padding:24px clamp(18px,3vw,30px)}
+.extra ul{padding-left:1.1em;max-width:70ch;margin:12px 0 0}
+.extra li{margin:6px 0}
+.extra li::marker{color:var(--accent)}
+.extra p{max-width:70ch}
+table{border-collapse:collapse;width:100%;font-size:14.5px;margin-top:10px}
+th,td{text-align:left;padding:10px 12px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:500;color:var(--grey);font-size:13px}
+tr:last-child td{border-bottom:0}
+.scroll{overflow-x:auto}
+@media(max-width:600px){.board{grid-template-columns:minmax(0,1fr)}.row{grid-template-columns:1.6em minmax(0,1fr) 3em}.row .dates{display:none}.goal,.steps{margin-left:0}.step dl{grid-template-columns:minmax(0,1fr)}.step dt{margin-top:6px}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--grey);font-size:13px}}
+@media(prefers-reduced-motion:no-preference){.row .bar i{transition:width .5s ease}}
+
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{font-size:12.5px;font-weight:500;padding:2px 9px;border-radius:99px;background:var(--accent-soft);color:var(--accent);white-space:nowrap}
+.iq{margin-top:10px;font-size:14px;color:var(--grey)}
+.iq b{color:var(--ink);font-weight:600}
+.callout{margin-top:18px;padding:16px 18px;border-radius:14px;background:var(--accent-soft);max-width:72ch}
+.callout b{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="band">
+  <h1>RDMA Cache: project plan</h1>
+  <p class="lead">A low-latency key-value cache in modern C++ (20/23), with three swappable transports: shared memory, TCP, and RDMA. Clients can read values straight out of the server's memory with one-sided RDMA reads. Every step is <b>Learn</b> → <b>Modern C++</b> → <b>Search</b> → <b>Read</b> → <b>Do</b> → tick the box. About 20 weeks at ~8 hours a week, suggested start late January 2027 once the VM project reaches Phase 5.</p>
+
+  <div class="callout"><b>No RDMA hardware needed until Phase 8.</b> You get real, measurable low-latency numbers on your laptop from the shared-memory transport, which reads the server's table directly, the way an RDMA READ would. Soft-RoCE gives you the real RDMA API for correctness, but it runs in software, so don't use its timings as results. Phase 8 (CloudLab or a UMD cluster) is where the RDMA numbers come from.</div>
+
+  <section class="board" aria-label="Progress">
+    <div>
+      <div class="big" id="pct">0<small>%</small></div>
+      <div id="count" class="note"></div>
+      <div class="next" id="next"></div>
+    </div>
+    <div>
+      <div class="rows" id="rows"></div>
+      <div class="tools">
+        <button class="t" id="hide" aria-pressed="false">Hide finished steps</button>
+        <button class="t" id="open">Expand all</button>
+        <span class="note">Ticks are saved in this browser on this device only.</span>
+      </div>
+    </div>
+  </section>
+
+  <div id="phases"></div>
+
+  <section class="extra">
+    <h2>Architecture in one paragraph</h2>
+    <p>The server owns one big contiguous, pre-allocated region: a fixed-slot hash table where every slot is <code>{version, key, value, checksum}</code>. Writes (PUT) always go through the server CPU as a small RPC. Reads (GET) can take two paths: an RPC, or a <b>one-sided read</b> where the client computes the slot address and reads it directly (shared-memory mapping on your laptop, RDMA READ on real hardware), then checks the version and checksum and retries if it caught a half-written slot. Client and server code are templates over a <code>Transport</code> concept, so the same tests and benchmarks run on shm, TCP, gRPC, and RDMA.</p>
+  </section>
+
+  <section class="extra">
+    <h2>Write-up, repo, resume (week 21)</h2>
+    <ul>
+      <li>README: problem, the architecture paragraph above as a diagram, one script per benchmark.</li>
+      <li>Headline table: GET p50/p99 and throughput for one-sided vs RPC, over shm, TCP, gRPC (and RDMA if you reached Phase 8), plus server CPU per op.</li>
+      <li>"Design decisions" section: why seqlock-style slots, why fixed-size values, why static polymorphism, why a pre-registered pool.</li>
+      <li>Honest limits: Soft-RoCE timings aren't real RDMA performance; one-sided writes and multi-server sharding are out of scope.</li>
+    </ul>
+    <p><b>Be ready to answer cold (C++):</b> rule of zero/five; why move constructors should be <code>noexcept</code>; <code>unique_ptr</code> with a custom deleter; <code>std::expected</code> vs exceptions on a hot path; concepts vs SFINAE vs virtual vs CRTP; acquire/release vs seq_cst; write an SPSC queue; what false sharing is and how you fixed it; how a seqlock works and why it needs fences; placement new and object lifetime; <code>std::bit_cast</code> vs <code>reinterpret_cast</code> (strict aliasing); <code>constexpr</code> vs <code>consteval</code>.</p>
+    <p><b>Be ready to answer cold (systems):</b> why RDMA is faster than TCP (kernel bypass, zero copy, NIC offload); one-sided vs two-sided operations and when each wins; why memory registration is slow and how a pool avoids it; how you detect torn remote reads; what your shm numbers say about the protocol's floor.</p>
+  </section>
+
+  <section class="extra">
+    <h2>Go-to sites</h2>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>Site</th><th>Use it for</th><th>Phases</th></tr></thead>
+      <tbody id="res"></tbody>
+    </table></div>
+  </section>
+
+  <section class="extra">
+    <h2>Pitfalls and rules</h2>
+    <ul>
+      <li>All tests are GoogleTest, run through ctest under the release, asan and tsan presets. Run every concurrency test under ThreadSanitizer before you trust it. Lock-free code that "works" on x86 can still be wrong under the C++ memory model.</li>
+      <li>No heap allocation, no exceptions, no system calls, no logging on the hot path. Prove it (count allocations in tests), don't assume it.</li>
+      <li>Benchmark pinned to P-cores (CPUs 0–3 on your laptop), performance governor, turbo fixed: the same discipline as the VM project.</li>
+      <li>Never report Soft-RoCE latency as RDMA performance. Report it as "functional correctness on software RDMA".</li>
+      <li>Keep values fixed-size. Variable-size values, eviction policies and multi-server sharding are scope creep until Phase 8 is done.</li>
+      <li>C++23 library features (<code>std::print</code>, <code>std::expected</code>, <code>std::byteswap</code>) need a recent compiler: check the cppreference compiler-support table before relying on one. Treat C++26 features as optional extras.</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+{
+const L=(t,u)=>({t,u});
+const CPP=n=>`https://en.cppreference.com/w/cpp/${n}`;
+const P=[
+ {n:1,name:'Toolchain, benchmarking, C++ style',wk:'1–2',goal:'A modern C++23 project with sanitizers, a latency histogram, and the RAII/error-handling style you will use everywhere.',steps:[
+  {id:'1.1',t:'Modern toolchain and sanitizers',l:'What each sanitizer catches (ASan: memory errors, UBSan: undefined behaviour, TSan: data races); compiler support for C++23.',cpp:['-std=c++23','CMake presets','clang-tidy','GoogleTest + ctest'],s:['cmake presets sanitizers','googletest cmake FetchContent gtest_discover_tests','c++23 compiler support gcc clang'],r:[L('cppreference: compiler support',CPP('compiler_support')),L('GoogleTest primer','https://github.com/google/googletest/blob/main/docs/primer.md')],d:'Repo skeleton (core/, transport/, bench/, tests/), CMake presets for release, asan, tsan. Pull in GoogleTest and Google Benchmark with FetchContent; register tests with gtest_discover_tests so ctest runs them under every preset. Check std::expected and std::print compile on your GCC/Clang.',c:'All three presets build, and ctest runs a passing GoogleTest test in each.',iq:'What does ThreadSanitizer actually detect, and what can it miss?'},
+  {id:'1.2',t:'Benchmark harness and latency histogram',l:'Why p99 needs a histogram, not an average; log-bucket histograms; timing with steady_clock vs rdtsc.',cpp:['constexpr / consteval','std::bit_width','[[nodiscard]]','std::print'],s:['hdr histogram log buckets','google benchmark DoNotOptimize'],r:[L('Google Benchmark user guide','https://chromium.googlesource.com/external/github.com/google/benchmark/+/eacce0b/docs/user_guide.md'),L('Carl Cook: When a Microsecond Is an Eternity (CppCon 2017)','https://isocpp.org/blog/2018/09/cppcon-2017-when-a-microsecond-is-an-eternity-high-performance-trading-syst')],d:'Your own LatencyHistogram<Buckets> class (bucket math computed at compile time) plus a ScopedTimer RAII helper. Validate against sorted raw samples.',c:'Histogram p50/p99/p99.9 match exact percentiles within one bucket.',iq:'constexpr vs consteval: when must something run at compile time?'},
+  {id:'1.3',t:'RAII and error handling style',l:'Rule of zero/five; move-only types; errors as values on hot paths.',cpp:['std::expected + and_then/transform','unique_ptr custom deleter','move-only types','noexcept'],s:['std::expected monadic and_then','unique_ptr custom deleter file descriptor'],r:[L('cppreference: <expected>','https://en.cppreference.com/w/cpp/header/expected.html')],d:'Write Fd (file descriptor) and MmapRegion classes: move-only, noexcept moves, factory functions returning std::expected<T, Error>. GoogleTest cases for every move/destroy path (including moved-from objects), run under the asan preset.',c:'No leaks under ASan; a moved-from object is safe to destroy.',iq:'Why should a move constructor be noexcept? What breaks in std::vector if it isn’t?'}]},
+ {n:2,name:'Memory: layout and pools',wk:'3–4',goal:'Control where every byte lives. Build the pre-allocated pool that later becomes RDMA-registered memory.',steps:[
+  {id:'2.1',t:'Alignment, padding, false sharing',l:'Struct layout and padding; cache-line alignment; false sharing (ties to your VM project).',cpp:['alignas','std::hardware_destructive_interference_size','static_assert on sizeof/offsetof','std::bit_cast'],s:['hardware_destructive_interference_size','false sharing benchmark c++'],r:[L('Preshing: acquire and release semantics (background for later)','https://preshing.com/20120913/acquire-and-release-semantics/')],d:'Benchmark two threads incrementing adjacent counters vs cache-line-padded counters on two P-cores. Lock layouts in with static_assert.',c:'Graph: padded vs unpadded throughput, with perf c2c or cache-miss counts.',iq:'What is false sharing and how do you detect it?'},
+  {id:'2.2',t:'Fixed-size object pool',l:'Why heap allocation hurts latency; free lists; object lifetime.',cpp:['placement new','std::construct_at / destroy_at','templates','huge pages via mmap'],s:['object pool free list c++ placement new','madvise hugepage'],r:[L('cppreference: monotonic_buffer_resource (compare against it)',CPP('memory/monotonic_buffer_resource'))],d:'Pool<T, N> over one huge-page-backed region (your MmapRegion): O(1) acquire/release, no syscalls after startup. Benchmark vs new/delete and std::pmr::unsynchronized_pool_resource.',c:'Pool beats malloc on p99 allocation latency; numbers in the notebook.',iq:'Implement an object pool. Why is placement new needed, and who calls the destructor?'},
+  {id:'2.3',t:'Plug into pmr and prove zero allocations',l:'Polymorphic memory resources; keeping the hot path allocation-free.',cpp:['std::pmr::memory_resource','std::pmr::vector','overriding operator new for tests'],s:['pmr memory_resource custom','count allocations override operator new test'],r:[L('cppreference: polymorphic_allocator',CPP('memory/polymorphic_allocator'))],d:'Make the pool a memory_resource for setup-time containers. Add a test that counts global operator new calls and fails if the hot path allocates. Put it in its own GoogleTest binary, since replacing operator new affects everything linked into it.',c:'Allocation-count test passes for 1M hot-path operations.',iq:'Why would a trading system forbid allocation after startup?'}]},
+ {n:3,name:'Lock-free concurrency',wk:'5–7',goal:'The most interview-heavy phase: the C++ memory model, an SPSC queue, and a seqlock, all tested under TSan.',steps:[
+  {id:'3.1',t:'The C++ memory model',l:'happens-before, acquire/release, relaxed, seq_cst; why x86 hides many bugs.',cpp:['std::atomic','memory_order','atomic_thread_fence'],s:['acquire release semantics c++','synchronizes-with relation'],r:[L('Preshing: Acquire and Release Semantics','https://preshing.com/20120913/acquire-and-release-semantics/'),L('Preshing: The Synchronizes-With Relation','https://preshing.com/20130823/the-synchronizes-with-relation'),L('cppreference: std::memory_order',CPP('atomic/memory_order'))],d:'Write message-passing litmus tests (flag + payload) with relaxed vs acquire/release; run under TSan and explain each result.',c:'You can explain, in your own words, why relaxed breaks the message-passing test.',iq:'What does memory_order_acquire guarantee that relaxed does not?'},
+  {id:'3.2',t:'SPSC ring buffer',l:'Single-producer single-consumer queues; cached indices; padding head and tail.',cpp:['template<typename T, std::size_t N> requires','perfect forwarding (emplace)','std::optional pop'],s:['spsc ring buffer cached index','lock free queue c++ memory_order'],r:[L('rigtorp/SPSCQueue README','https://github.com/rigtorp/SPSCQueue')],d:'SpscRing<T, N> (N a power of two, enforced by a requires clause), try_push/try_pop/emplace. Benchmark round-trip latency between two pinned P-cores against rigtorp’s queue.',c:'GoogleTest unit tests (empty, full, wraparound) plus a TSan-clean stress test; round-trip latency in ns within ~2× of rigtorp.',iq:'Write an SPSC queue on a whiteboard. Which loads/stores need acquire/release?'},
+  {id:'3.3',t:'Seqlock (the heart of one-sided reads)',l:'Versioned writes, optimistic readers, retry on odd/changed version.',cpp:['std::atomic<uint64_t>','fences','trivially copyable payloads','concepts'],s:['seqlock c++ implementation','seqlock memory model fences'],r:[L('rigtorp/Seqlock README','https://github.com/rigtorp/Seqlock')],d:'Seqlock<T> requiring std::is_trivially_copyable_v<T>. Torture test in GoogleTest: one writer, many readers checking an internal invariant. Keep a short version in the normal suite and a long one behind a gtest filter.',c:'Zero torn reads observed under TSan and in release builds.',iq:'Why can a seqlock reader see a torn value, and how does the version check catch it?'},
+  {id:'3.4',t:'Threads, pinning, waiting',l:'Busy polling vs blocking; cooperative cancellation.',cpp:['std::jthread + std::stop_token','std::latch / std::barrier','std::atomic::wait / notify_one'],s:['jthread stop_token example','busy polling vs blocking latency'],r:[],d:'A pinned worker thread class using jthread; compare busy-poll vs atomic wait/notify latency for the SPSC ring.',c:'Table: busy-poll vs wait/notify p50/p99 and CPU usage.',iq:'When is busy polling worth burning a whole core?'}]},
+ {n:4,name:'The cache core',wk:'8–9',goal:'A fixed-slot hash table laid out so another process (or a NIC) can read it directly and verify what it read.',steps:[
+  {id:'4.1',t:'Hash table in one contiguous region',l:'Open addressing, linear probing, load factor; why remote readers need fixed addresses.',cpp:['concepts for Key/Value (trivially copyable, fixed size)','std::span','constexpr hashing','[[likely]]'],s:['open addressing linear probing cache friendly','fnv-1a constexpr hash'],r:[],d:'Table<K, V, Slots> placed inside your pool region. Slot = {version, key, value, checksum}. GoogleTest property test: random Get/Put/overwrite sequences checked against std::unordered_map, with a fixed seed printed on failure.',c:'1M random operations match the reference map.',iq:'Open addressing vs chaining: which is more cache-friendly and why?'},
+  {id:'4.2',t:'Self-verifying slots',l:'Detecting a read that raced with a write: version + checksum.',cpp:['_mm_crc32_u64 intrinsic (CRC32C)','std::bit_cast'],s:['self-verifying data structure rdma','crc32c sse4.2 intrinsic'],r:[L('Pilaf paper (USENIX ATC ’13), sections 1–3','https://www.usenix.org/conference/atc13/technical-sessions/presentation/mitchell')],d:'Readers copy a slot, then verify version (seqlock-style) and checksum; retry on mismatch. Concurrent writer/reader stress test.',c:'Every injected torn read is detected.',iq:'Why isn’t the version check alone enough when the reader is a remote NIC?'},
+  {id:'4.3',t:'Wire format',l:'Fixed-size POD messages; endianness; strict aliasing.',cpp:['std::bit_cast','std::endian / std::byteswap (C++23)','static_assert(std::is_trivially_copyable_v)'],s:['strict aliasing bit_cast vs reinterpret_cast','c++23 byteswap'],r:[],d:'Request/Response structs with compile-time size checks; encode/decode with zero copies into ring slots.',c:'Round-trip tests pass; no reinterpret_cast on received bytes.',iq:'Why is reinterpret_cast on a network buffer undefined behaviour, and what fixes it?'}]},
+ {n:5,name:'Transports you can run today',wk:'10–12',goal:'Real low-latency numbers on your laptop: shared memory, TCP, and gRPC behind one Transport concept.',steps:[
+  {id:'5.1',t:'The Transport concept',l:'Static vs dynamic polymorphism; keeping virtual calls off the hot path.',cpp:['concepts + requires-expressions','CRTP (compare)','deducing this (C++23, optional)'],s:['c++20 concepts requires expression','crtp vs concepts static polymorphism','googletest TYPED_TEST_SUITE example'],r:[L('cppreference: constraints and concepts',CPP('language/constraints'))],d:'concept Transport = requires(T t, …) { t.send(...); t.poll(...); }; Client<Transport> and Server<Transport> templates. One GoogleTest typed test suite (TYPED_TEST_SUITE) that runs every test against each transport type; adding a transport later means adding one type to the list.',c:'A mock transport passes the shared tests.',iq:'Concepts vs virtual functions vs CRTP: trade-offs?'},
+  {id:'5.2',t:'Shared-memory transport (one-sided reads, for real)',l:'POSIX shared memory; mapping the same region in two processes.',cpp:['your SpscRing in shared memory','MmapRegion','std::atomic in shared memory (lock-free check)'],s:['shm_open mmap two processes','std::atomic is_always_lock_free shared memory'],r:[L('man7: shm_overview(7)','https://man7.org/linux/man-pages/man7/shm_overview.7.html')],d:'Request/response SPSC rings for PUT and RPC GET; one-sided GET = client reads the server’s table directly through the mapping and verifies the slot. Pin client and server to two P-cores.',c:'GET p50/p99 in ns for RPC vs one-sided.',iq:'Why must atomics in shared memory be always lock-free?'},
+  {id:'5.3',t:'TCP baseline (epoll or io_uring)',l:'Kernel network stack cost; busy polling; Nagle.',cpp:['coroutines wrapping async I/O (optional)','std::span buffers'],s:['io_uring liburing tutorial','TCP_NODELAY busy poll latency'],r:[L('Lord of the io_uring','https://unixism.net/loti/'),L('Lewis Baker: Understanding operator co_await (if you try coroutines)','https://lewissbaker.github.io/2017/11/17/understanding-operator-co-await')],d:'TcpTransport over loopback, then between two machines if you can. Same shared test suite.',c:'GET p50/p99 over TCP, next to the shm numbers.',iq:'Where do the microseconds go in a TCP round trip?'},
+  {id:'5.4',t:'gRPC baseline',l:'What a general-purpose RPC stack costs (serialization, HTTP/2, threads).',cpp:['adapter class satisfying Transport'],s:['grpc c++ quickstart','grpc c++ latency benchmark'],r:[L('gRPC C++ quick start','https://grpc.io/docs/quickstart/cpp/')],d:'Same GET/PUT API over gRPC. Benchmark with identical clients.',c:'First headline table: shm one-sided vs shm RPC vs TCP vs gRPC.',iq:'Why is gRPC slower than a hand-written TCP protocol, and when is that worth it?'}]},
+ {n:6,name:'RDMA fundamentals on Soft-RoCE',wk:'13–15',goal:'Learn the verbs API on software RDMA and wrap it in safe modern C++.',steps:[
+  {id:'6.1',t:'Set up Soft-RoCE',l:'What RDMA is: kernel bypass, zero copy, NIC offload; RoCE vs InfiniBand; why Soft-RoCE is functional but slow.',cpp:[],s:['soft-roce rxe setup rdma link add','rping rdma_server rdma_client test'],r:[L('Red Hat: Configuring Soft-RoCE','https://docs.redhat.com/en/documentation/Red_Hat_Enterprise_Linux/7/html/networking_guide/sec-configuring_soft-_roce'),L('rdma-core: Configure Soft-RoCE (RXE)','https://third-party-mirror.googlesource.com/linux-rdma/rdma-core/+/refs/heads/stable-v38/Documentation/rxe.md'),L('man7: rdma_client(1)','https://man7.org/linux/man-pages/man1/rdma_client.1.html')],d:'rdma link add rxe0 type rxe netdev <your NIC>; run ibv_devices, then rdma_server/rdma_client ping-pong between two terminals.',c:'Ping-pong works over rxe0.',iq:'What does “kernel bypass” mean, and which work moves to the NIC?'},
+  {id:'6.2',t:'Verbs objects, wrapped in RAII',l:'Protection domain, memory region (registration), completion queue, queue pair and its state machine; rdma_cm for connecting.',cpp:['template<typename T, auto Destroy> Handle (auto non-type template params)','std::expected errors','move-only resources'],s:['ibverbs protection domain memory region queue pair','rdma_cm connection setup example'],r:[L('NVIDIA: Programming Examples Using IBV Verbs','https://docs.nvidia.com/networking/display/RDMAAwareProgrammingv17/Programming+Examples+Using+IBV+Verbs'),L('man7: ibv_post_send(3)','https://man7.org/linux/man-pages/man3/ibv_post_send.3.html')],d:'One generic Handle<ibv_pd, ibv_dealloc_pd>-style template for every verbs object. Register your Phase 2 pool as one memory region.',c:'Connect, register, disconnect 1,000 times with zero leaks under ASan.',iq:'Why is memory registration expensive, and how does your pool avoid paying it per request?'},
+  {id:'6.3',t:'Two-sided and one-sided operations',l:'SEND/RECV vs RDMA READ/WRITE; completion polling; selective signaling, inline sends, batching (post lists).',cpp:['span over registered memory','compile-time WR builders'],s:['rdma read vs send recv latency','selective signaling inline data doorbell batching'],r:[L('Kalia et al., Design Guidelines for High Performance RDMA Systems (ATC ’16)','https://www.pdl.cmu.edu/ftp/Storage/rdma_bench_atc.pdf')],d:'SEND/RECV ping-pong, then RDMA READ and WRITE into the peer’s registered pool. Busy-poll the CQ.',c:'All four operations work; you can explain each completion you see.',iq:'One-sided vs two-sided: who uses CPU on each side?'}]},
+ {n:7,name:'The RDMA cache',wk:'16–18',goal:'RdmaTransport plugged into the same client/server templates, with one-sided GET over RDMA READ.',steps:[
+  {id:'7.1',t:'RdmaTransport',l:'Mapping your Transport concept onto verbs.',cpp:['Transport concept implementation','static_assert(Transport<RdmaTransport>)'],s:['rdma rpc send recv design'],r:[],d:'PUT and RPC GET over SEND/RECV. Add RdmaTransport to the typed test suite’s type list; every Phase 5 test must pass unchanged.',c:'Shared tests pass on RDMA (Soft-RoCE).',iq:'What did the concept buy you when adding a new transport?'},
+  {id:'7.2',t:'One-sided GET over RDMA READ',l:'Client-side slot lookup, remote read, verify, retry (Pilaf-style).',cpp:['the Phase 4 slot verifier, reused as-is'],s:['pilaf one-sided rdma read get'],r:[L('Pilaf paper (USENIX ATC ’13)','https://www.usenix.org/conference/atc13/technical-sessions/presentation/mitchell')],d:'Client gets the table’s remote address + key at connect time, computes the slot, issues RDMA READ, verifies, retries on races. Stress with concurrent PUTs.',c:'No incorrect value ever returned under concurrent writes.',iq:'Why do reads go one-sided but writes stay RPC?'},
+  {id:'7.3',t:'Measure honestly on Soft-RoCE',l:'What software RDMA can and can’t tell you.',cpp:[],s:['soft-roce performance limitations'],r:[],d:'Report correctness, round trips per GET, client CPU per op. Don’t claim CPU bypass: on Soft-RoCE the server kernel still handles READs.',c:'A short “what this shows / doesn’t show” note in the notebook.',iq:'Your Soft-RoCE latency is worse than TCP. Why, and why doesn’t that sink the design?'}]},
+ {n:8,name:'Real RDMA hardware (when you get access)',wk:'19–20',goal:'The real numbers: one-sided vs RPC vs TCP vs gRPC on actual RDMA NICs.',steps:[
+  {id:'8.1',t:'Get access and a baseline',l:'Testbed etiquette; which node types have RDMA-capable NICs.',cpp:[],s:['cloudlab rdma node types connectx','ib_read_lat perftest example'],r:[L('CloudLab hardware','https://docs.cloudlab.us/hardware.html'),L('linux-rdma/perftest','https://github.com/linux-rdma/perftest')],d:'CloudLab account via your advisor/project, or UMD cluster InfiniBand nodes. Run ib_read_lat and ib_send_lat for a hardware baseline.',c:'Baseline read/send latency recorded.',iq:'How close does your cache get to the raw ib_read_lat floor, and what’s the gap made of?'},
+  {id:'8.2',t:'The headline benchmark',l:'Measuring server CPU per op, not just latency.',cpp:[],s:['rdma key value store cpu efficiency benchmark'],r:[],d:'Same benchmark binaries as Phase 5. GET p50/p99, throughput, server CPU per op, for one-sided vs RPC over RDMA, TCP and gRPC.',c:'Final table and graph in the README.',iq:'Show me the one number that justifies RDMA for this workload.'}]}
+];
+const R=[['cppreference','https://en.cppreference.com/w/cpp','Every C++ feature in this plan','All'],['GoogleTest primer','https://github.com/google/googletest/blob/main/docs/primer.md','Unit, typed and stress tests','All'],['Preshing on Programming','https://preshing.com/20120913/acquire-and-release-semantics/','Memory model, acquire/release','3'],['rigtorp SPSCQueue / Seqlock','https://github.com/rigtorp/SPSCQueue','Reference lock-free code to benchmark against','3'],['Carl Cook, CppCon 2017','https://isocpp.org/blog/2018/09/cppcon-2017-when-a-microsecond-is-an-eternity-high-performance-trading-syst','Low-latency C++ habits from HFT','All'],['David Gross, CppCon 2024','https://isocpp.org/blog/2025/05/cppcon-2024-when-nanoseconds-matter-ultrafast-trading-systems-in-cpp-d','Low-latency design from Optiver','All'],['Lord of the io_uring','https://unixism.net/loti/','Async TCP baseline','5'],['NVIDIA RDMA programming examples','https://docs.nvidia.com/networking/display/RDMAAwareProgrammingv17/Programming+Examples+Using+IBV+Verbs','Verbs walkthrough','6'],['Kalia: RDMA design guidelines','https://www.pdl.cmu.edu/ftp/Storage/rdma_bench_atc.pdf','Which RDMA ops to use and why','6–8'],['Pilaf paper','https://www.usenix.org/conference/atc13/technical-sessions/presentation/mitchell','One-sided GET + self-verifying slots','4, 7'],['CloudLab hardware','https://docs.cloudlab.us/hardware.html','Real RDMA NICs','8']];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let done=new Set();
+try{const v=localStorage.getItem('rdma-done');if(v)done=new Set(JSON.parse(v))}catch(e){}
+const save=()=>{try{localStorage.setItem('rdma-done',JSON.stringify([...done]))}catch(e){}};
+const all=P.flatMap(p=>p.steps);
+const host=document.getElementById('phases');
+host.innerHTML=P.map(p=>`<details class="phase" id="phase-${p.n}" data-n="${p.n}"><summary><span class="pn">${p.n}</span><h2>${esc(p.name)}</h2><span class="meta">wk ${p.wk}</span></summary><p class="goal">${esc(p.goal)}</p><div class="steps">${p.steps.map(s=>`<div class="step" data-id="${s.id}"><h3>Step ${s.id}: ${esc(s.t)}</h3><dl><dt>Learn</dt><dd>${esc(s.l)}</dd>${s.cpp.length?`<dt>C++</dt><dd class="tags">${s.cpp.map(x=>`<span class="tag">${esc(x)}</span>`).join('')}</dd>`:''}${s.s.length?`<dt>Search</dt><dd>${s.s.map(x=>`<code>${esc(x)}</code>`).join(' ')}</dd>`:''}${s.r.length?`<dt>Read</dt><dd>${s.r.map(x=>`<a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t)}</a>`).join(' · ')}</dd>`:''}<dt>Do</dt><dd>${esc(s.d)}</dd></dl>${s.iq?`<p class="iq"><b>Interview:</b> ${esc(s.iq)}</p>`:''}<label class="chk"><input type="checkbox" data-id="${s.id}"><span>${esc(s.c)}</span></label></div>`).join('')}</div></details>`).join('');
+document.getElementById('res').innerHTML=R.map(r=>`<tr><td><a href="${esc(r[1])}" target="_blank" rel="noopener">${esc(r[0])}</a></td><td>${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`).join('');
+const rows=document.getElementById('rows');
+function render(){
+  const n=all.filter(s=>done.has(s.id)).length;
+  document.getElementById('pct').innerHTML=Math.round(100*n/all.length)+'<small>%</small>';
+  document.getElementById('count').textContent=`${n} of ${all.length} steps done`;
+  const nx=all.find(s=>!done.has(s.id));
+  const nxP=nx?+nx.id.split('.')[0]:0;
+  document.getElementById('next').innerHTML=nx?`Next: <b>Step ${nx.id}</b> ${esc(nx.t)}`:'All steps done. Write it up.';
+  rows.innerHTML=P.map(p=>{const k=p.steps.filter(s=>done.has(s.id)).length,pc=Math.round(100*k/p.steps.length);return `<button class="row${p.n===nxP?' cur':''}" data-go="${p.n}" aria-label="Phase ${p.n}, ${pc}% done"><span class="n">${p.n}</span><span><span class="nm">${esc(p.name)}</span><span class="bar"><i style="width:${pc}%"></i></span></span><span class="dates">wk ${esc(p.wk)}</span><span class="pct">${k}/${p.steps.length}</span></button>`}).join('');
+  document.querySelectorAll('.phase').forEach(el=>el.classList.toggle('cur',+el.dataset.n===nxP));
+  document.querySelectorAll('.step').forEach(el=>{const id=el.dataset.id;el.classList.toggle('done',done.has(id));el.classList.toggle('nextup',!!nx&&id===nx.id);el.querySelector('input').checked=done.has(id)});
+  return nxP;
+}
+host.addEventListener('change',e=>{const id=e.target.dataset.id;if(!id)return;e.target.checked?done.add(id):done.delete(id);save();render()});
+rows.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;const d=document.getElementById('phase-'+b.dataset.go);d.open=true;d.scrollIntoView({block:'start'})});
+const hide=document.getElementById('hide');
+hide.addEventListener('click',()=>{const on=hide.getAttribute('aria-pressed')!=='true';hide.setAttribute('aria-pressed',on);host.classList.toggle('hide-done',on)});
+const openB=document.getElementById('open');
+openB.addEventListener('click',()=>{const ds=[...document.querySelectorAll('.phase')];const anyClosed=ds.some(d=>!d.open);ds.forEach(d=>d.open=anyClosed);openB.textContent=anyClosed?'Collapse all':'Expand all'});
+const cur=render();
+const cd=document.getElementById('phase-'+(cur||1));if(cd)cd.open=true;
+}
+</script>
+</body>
+</html>
