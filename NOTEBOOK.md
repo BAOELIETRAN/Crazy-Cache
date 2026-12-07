@@ -108,3 +108,34 @@ Phase 1:
     - p95 = the time that 95% of all requests beat.
     - p99 = the time that 99% of all requests beat -- the slowest 1% above p99 is the latency tail.
     - use p95 and p99 for user-facing latency because the tail is what users actually feel.
+- Todo:
+    - Latency histogram = to put time of each request into a bucket.
+        1. What unit and type do I use for a time? 
+            - store time as an integer with nanoseconds unit.
+        2. What is the biggest time the histogram needs to handle?
+            - since we are designing low latency system --> 1 second is the max.
+            - any time >= 1 sec --> go to the last bucket. 
+        3. How much error is acceptable in a reported percentile?
+            - within 3% of the actual percentile.
+            - report p50 = actual p50 * (100 ± 3)%
+        4. How much buckets does that need? And how much memory?
+            - let the range be 1ns --> 2^30ns (~1 sec)
+            - --> the # of buckets = log2(2^30 / 2^0) + 1 = 30.
+            - each bucket will store # of elements, which is std::uint64_t --> 8 byte * 30 = 240 bytes.
+            - but as we expect 3% of error --> we need to have sub-buckets inside each bucket --> we need 32 sub-buckets per bucket.
+            - --> total number of buckets = 30 * 32 = 960 buckets.
+            - --> total size = 960 * 8 = 7.5 KB.
+        5. What do I do with very small times (like 0–30 ns)?
+            - buckets with small size will not have enough 32 sub-buckets inside it.
+            - --> keep each of those buckets as 1 bucket without any sub-bucket.
+            - then we will have sub-buckets for bigger buckets (e.g. start from 32ns).
+            - --> # of first few special buckets = 3.
+            - --> number of buckets after that = (log2(2^30 / 2^5) + 1) * 32 = 832.
+            - total size = (832 + 3) * 8 = 6.7KB.
+        6. Given a time, how do I find its bucket?
+            - use std::bandwidth(time) to know the order of the bucket.
+        7. When I ask for p99, which number do I give back?
+            - add up the bucket counts from the smallest bucket upward.
+            - stop at the first bucket where the running total reaches 99 % of all samples.
+            - --> that bucket is the p99.
+    - ScopedTimer RAII = timing but with RAII.
