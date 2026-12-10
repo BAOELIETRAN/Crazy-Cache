@@ -120,18 +120,18 @@ Phase 1:
             - report p50 = actual p50 * (100 ± 3)%
         4. How much buckets does that need? And how much memory?
             - let the range be 1ns --> 2^30ns (~1 sec)
-            - --> the # of buckets = log2(2^30 / 2^0) + 1 = 30.
-            - each bucket will store # of elements, which is std::uint64_t --> 8 byte * 30 = 240 bytes.
+            - --> the # of buckets = log2(2^30 / 2^0) + 1 = 31.
+            - each bucket will store # of elements, which is std::uint64_t --> 8 byte * 31 = 248 bytes.
             - but as we expect 3% of error --> we need to have sub-buckets inside each bucket --> we need 32 sub-buckets per bucket.
-            - --> total number of buckets = 30 * 32 = 960 buckets.
-            - --> total size = 960 * 8 = 7.5 KB.
+            - --> total number of buckets = 31 * 32 = 992 buckets.
+            - --> total size = 992 * 8 = 7.9 KB.
         5. What do I do with very small times (like 0–30 ns)?
             - buckets with small size will not have enough 32 sub-buckets inside it.
             - --> keep each of those buckets as 1 bucket without any sub-bucket.
             - then we will have sub-buckets for bigger buckets (e.g. start from 32ns).
-            - --> # of first few special buckets = 3.
+            - --> # of first few special buckets = 5.
             - --> number of buckets after that = (log2(2^30 / 2^5) + 1) * 32 = 832.
-            - total size = (832 + 3) * 8 = 6.7KB.
+            - total size = (832 + 5) * 8 = 6.7KB.
         6. Given a time, how do I find its bucket?
             - use std::bandwidth(time) to know the order of the bucket.
         7. When I ask for p99, which number do I give back?
@@ -139,3 +139,13 @@ Phase 1:
             - stop at the first bucket where the running total reaches 99 % of all samples.
             - --> that bucket is the p99.
     - ScopedTimer RAII = timing but with RAII.
+- in lambda, we can use () at the end of the lambda to immediately call the lambda function.
+    - --> use that to initialize a variable with a lambda function.
+- initialization does not happen in order in initializer list of a constructor in C++ --> can not guarantee what is initialized first.
+- std::bit_ceil(cur_num) (C++20) = return the smallest int that is a power of 2 that is >= cur_num.
+- bit shift operators (a << b or a >> b) are weak in precedence --> put parentheses around them: (a >> b) or (a << b)
+- initializer list of the constructor should match the declaration order of member variables in the class.
+    - compiler does not care about the order in initializer list.
+    - instead, it initializes member variables strictly in the order they are declared inside the class definition.
+- move assignment and move constructor must steal the source's object --> can not use const&& as the parameter type.
+- rule of 5: if a class defines or delete any one of (destructor, copy assignment, or copy constructor) or any of (move assignment or move constructor), then it will need to declare all 5. 

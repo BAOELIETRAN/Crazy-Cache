@@ -4,6 +4,7 @@ project(CRAZY_CACHE LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+add_compile_options(-Wall -Wextra)
 
 include(FetchContent)
 
@@ -48,12 +49,22 @@ include(GoogleTest)
     TODO: add all test files to ... in the future.
     GoogleTest collects every TEST(...) from all files linked to it.
 ]]
+# the cache's building blocks, shared by tests, benchmarks and transports
+add_library(core
+    core/latency_histogram/latency_histogram.cpp
+)
+target_include_directories(core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/core/latency_histogram)
+
 # create an executable
-add_executable(core_tests tests/smoke_test.cpp)
+add_executable(core_tests
+    tests/smoke_test.cpp
+    tests/latency_histogram_test.cpp
+)
 # link the GoogleTest framework into the core_tests executable.
 target_link_libraries(
     core_tests
-    PRIVATE 
+    PRIVATE
+    core
     GTest::gtest_main
 )
 gtest_discover_tests(core_tests)
