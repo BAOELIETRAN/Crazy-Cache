@@ -18,7 +18,7 @@ latency_histogram::latency_histogram(std::size_t max_time)
         std::size_t num_small_buckets = min_time_bits - 1;
         std::size_t num_big_buckets = ((max_time_bits - 1) - (min_time_bits - 1));
         return num_big_buckets * num_sub_buckets + num_small_buckets + 1;
-    }()}{
+    }()}, m_min_sample{std::numeric_limits<std::size_t>::max()}, m_max_sample{0}{
         m_buckets_list.resize(m_num_buckets);
     }
 
@@ -42,6 +42,8 @@ std::size_t latency_histogram::bucket_index(std::size_t run_time) const{
 }
 
 void latency_histogram::record_time(std::size_t run_time){
+    m_min_sample = std::min(m_min_sample, run_time);
+    m_max_sample = std::max(m_max_sample, run_time);
     if (run_time >= m_max_time) m_buckets_list.back() ++;
     else if (run_time == 0) m_buckets_list.front() ++;
     else if (run_time < min_divisible_time) m_buckets_list[std::bit_width(run_time) - 1] ++;
@@ -71,6 +73,7 @@ std::size_t latency_histogram::percentile(double perc) const{
     if (perc <= 0 || perc > 100){
         throw std::invalid_argument("invalid percentile");
     } 
+    if (perc == 100) return m_max_sample;
     std::size_t max_sample_size = std::ceil((m_num_samples * perc) / 100);
     std::size_t cur_num_sample = 0;
     std::size_t bucket_id = 0;
@@ -86,4 +89,20 @@ std::size_t latency_histogram::percentile(double perc) const{
 void latency_histogram::reset(){
     m_num_samples = 0;
     std::fill(m_buckets_list.begin(), m_buckets_list.end(), 0);
+    m_max_sample = 0;
+    m_min_sample = std::numeric_limits<std::size_t>::max();
+}
+
+std::size_t latency_histogram::get_min_sample() const{
+    if (m_num_samples == 0){
+        throw std::logic_error("no data available");
+    }
+    return m_min_sample;
+}
+
+std::size_t latency_histogram::get_max_sample() const{
+    if (m_num_samples == 0){
+        throw std::logic_error("no data available");
+    }
+    return m_max_sample;    
 }

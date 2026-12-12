@@ -149,3 +149,44 @@ Phase 1:
     - instead, it initializes member variables strictly in the order they are declared inside the class definition.
 - move assignment and move constructor must steal the source's object --> can not use const&& as the parameter type.
 - rule of 5: if a class defines or delete any one of (destructor, copy assignment, or copy constructor) or any of (move assignment or move constructor), then it will need to declare all 5. 
+- ScopedTimer:
+    - an object that is used to time the block of code that it lives in.
+    - it will start the timer once it is created, and it will stop the timer once it is out of scope (destroyed).
+    - then it will record the elapsed time to the histogram we have.
+- 1 tick of std::chrono::steady_clock = 1ns --> if we use nanosecond unit for std::chrono::steady_clock --> always return a whole number.
+- if an object is moved, then its destructor will be called (when it goes out of scope or its lifetime ends).
+- we can use [[nodiscard]] with a constructor.
+- putting code implementation into header file will cause:
+    - slow compile time:
+        - as all code files that include the current header will have more code to paste.
+        - and for those code files, if the definition of the header file is changed, then every code files that include it will need to re-compile.
+    - ODR violation:
+        - can avoid if every definition in header is inline. (e.g. member functions of class are inline by default)
+- should declare constructors as explicit.
+- in C++, declaring constructor will stop the compiler from implicitly generating a default constructor (e.g. class_name())
+- the math of latency histogram can be computed in compile time as it does not rely on the runtime data.
+- std::array:
+    - fixed size
+    - object location = stack
+    - element data location = stack
+    - the elements are contiguous, and they are stored inside the std::array object.
+- std::vector:
+    - dynamic size
+    - object location = stack
+    - element data location = heap
+- --> std::array has size to be declared at compile time as well as not allocating any memory in heap --> can be used as constexpr.
+- from C++20, every methods of std::array can be constexpr.
+- compiler turn a program into machine code to be run.
+- OS will give a program its virtual address space during runtime.
+- if we can do more work by compiler, then the compiler will need to generate less instructions to be run --> better runtime performance.
+    - data that is computed at compile time is copied into the address space in runtime instead of being computed again.
+- non-type template parameter:
+    - is a template parameter where the type is predefined.
+        - e.g. template <typename T, std::size_t size> --> size is a non-type template parameter.
+    - for each value of the non-type template parameter with the object, compiler still generate one distinct object instance.
+        - e.g. size = 10 will have an instance class<10> and size = 5 will have an instance class<5>. 
+- constexpr:
+    - constexpr function can be evaluated at runtime or compile time.
+    - constexpr variable must be evaluated at compile time.
+- class does not allow to have any non-static constexpr member variables.
+- static_assert = check at compile time.

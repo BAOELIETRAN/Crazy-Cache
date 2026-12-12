@@ -52,13 +52,22 @@ include(GoogleTest)
 # the cache's building blocks, shared by tests, benchmarks and transports
 add_library(core
     core/latency_histogram/latency_histogram.cpp
+    core/scoped_timer/scoped_timer.cpp
 )
-target_include_directories(core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/core/latency_histogram)
+
+# specify header search path
+target_include_directories(
+    core 
+    PUBLIC 
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/latency_histogram
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/scoped_timer
+)
 
 # create an executable
 add_executable(core_tests
     tests/smoke_test.cpp
     tests/latency_histogram_test.cpp
+    tests/scoped_timer_test.cpp
 )
 # link the GoogleTest framework into the core_tests executable.
 target_link_libraries(

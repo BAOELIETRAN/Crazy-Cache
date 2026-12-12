@@ -29,6 +29,8 @@ TEST(LatencyHistogram, StartsEmpty) {
     latency_histogram h{};
     EXPECT_EQ(h.count_num_samples(), 0u);
     EXPECT_THROW((void)h.percentile(50), std::logic_error);
+    EXPECT_THROW((void)h.get_min_sample(), std::logic_error);
+    EXPECT_THROW((void)h.get_max_sample(), std::logic_error);
 }
 
 TEST(LatencyHistogram, ZeroMaxTimeIsRejected) {
@@ -151,13 +153,13 @@ TEST(LatencyHistogram, RejectsInvalidPercentiles) {
     EXPECT_THROW((void)h.percentile(100.5), std::invalid_argument);
 }
 
-TEST(LatencyHistogram, SingleSampleGivesItsBucketForEveryPercentile) {
+TEST(LatencyHistogram, SingleSampleGivesItsBucketBelowP100) {
     latency_histogram h{};
     h.record_time(1000);  // bucket [992, 1008)
     EXPECT_EQ(h.percentile(0.1), 992u);
     EXPECT_EQ(h.percentile(50), 992u);
     EXPECT_EQ(h.percentile(99.9), 992u);
-    EXPECT_EQ(h.percentile(100), 992u);
+    EXPECT_EQ(h.percentile(100), 1000u);  // p100 is the exact maximum
 }
 
 TEST(LatencyHistogram, NearestRankRoundsUp) {
@@ -177,7 +179,17 @@ TEST(LatencyHistogram, OverflowSamplesReportTheMaximum) {
     h.record_time(1000);
     h.record_time(5 * default_max_ns);
     EXPECT_EQ(h.percentile(50), 992u);
-    EXPECT_EQ(h.percentile(100), default_max_ns);
+    EXPECT_EQ(h.percentile(100), 5 * default_max_ns);  // the real slowest sample
+}
+
+TEST(LatencyHistogram, TracksMinAndMax) {
+    latency_histogram h{};
+    h.record_time(1000);
+    h.record_time(35);
+    h.record_time(5 * default_max_ns);
+    h.record_time(7);
+    EXPECT_EQ(h.get_min_sample(), 7u);
+    EXPECT_EQ(h.get_max_sample(), 5 * default_max_ns);
 }
 
 // ---------- Reset ----------
@@ -185,17 +197,19 @@ TEST(LatencyHistogram, OverflowSamplesReportTheMaximum) {
 TEST(LatencyHistogram, ResetForgetsOldSamples) {
     latency_histogram h{};
     h.record_time(7);
-    h.record_time(35);
+    h.record_time(50'000);
     EXPECT_EQ(h.count_num_samples(), 2u);
 
     h.reset();
     EXPECT_EQ(h.count_num_samples(), 0u);
     EXPECT_THROW((void)h.percentile(50), std::logic_error);
 
-    // After a reset, only new samples count.
+    // After a reset, only new samples count: including min, max and p100.
     h.record_time(1000);
     EXPECT_EQ(h.count_num_samples(), 1u);
-    EXPECT_EQ(h.percentile(100), 992u);
+    EXPECT_EQ(h.get_min_sample(), 1000u);
+    EXPECT_EQ(h.get_max_sample(), 1000u);
+    EXPECT_EQ(h.percentile(100), 1000u);
 }
 
 // ---------- The Step 1.2 check: match exact percentiles within one bucket ----------
